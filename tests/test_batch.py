@@ -90,6 +90,7 @@ class CredentialBoundaryTests(unittest.TestCase):
         workflow=yaml.safe_load((Path(__file__).resolve().parents[1]/'.github/workflows/check.yml').read_text())
         # 副本禁用定时触发，只允许手动（测速验证阶段不运行本 workflow）
         self.assertNotIn('schedule',workflow['on'])
+        self.assertNotIn('push',workflow['on'])
         job=workflow['jobs']['check-and-publish']
         self.assertEqual(job['runs-on'],'ubuntu-24.04')
         self.assertEqual(job['timeout-minutes'],15)
