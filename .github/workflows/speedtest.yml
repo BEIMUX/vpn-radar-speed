@@ -1,0 +1,104 @@
+name: 真测速筛选（副本）
+run-name: 真测速筛选
+
+# 只手动触发：整批在 GitHub Actions 境外运行器上跑，
+# mihomo 逐节点按协议真正转发 HTTPS 请求，本地不再逐个连节点。
+# 结果先以 artifact 形式拿回来看；确认后再决定是否提交回仓库/Pages 发布。
+'on':
+  workflow_dispatch:
+    inputs:
+      input_url:
+        description: 要测速的订阅地址（默认只读抓取原版固定订阅）
+        required: true
+        default: 'https://beimux.github.io/vpn-radar/sub.txt'
+        type: string
+      max_latency_ms:
+        description: 延迟阈值 ms（超过剔除，留空用 config.json）
+        required: false
+        default: ''
+        type: string
+      concurrency:
+        description: 并发（留空用 config.json）
+        required: false
+        default: ''
+        type: string
+      timeout_ms:
+        description: 单次超时 ms（留空用 config.json）
+        required: false
+        default: ''
+        type: string
+      commit_results:
+        description: 把筛选订阅与报告提交回本仓库 site/（默认否，先看 artifact）
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speedtest
+  cancel-in-progress: false
+
+jobs:
+  speedtest:
+    # 安全护栏：绝不在原版仓库里运行测速。
+    if: github.repository != 'BEIMUX/vpn-radar'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: 读取副本代码
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: 准备 Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: 安装依赖并跑离线测试
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests
+          node password-console/tests/security.test.mjs
+      - name: 真测速筛选（mihomo 固定版本，脚本内校验 SHA-256 后下载）
+        env:
+          INPUT_URL: ${{ inputs.input_url }}
+          MAX_LATENCY_MS: ${{ inputs.max_latency_ms }}
+          CONCURRENCY: ${{ inputs.concurrency }}
+          TIMEOUT_MS: ${{ inputs.timeout_ms }}
+        run: |
+          args=(--input "$INPUT_URL" --out-dir output --also-site-data --globalping-cn)
+          [ -n "$MAX_LATENCY_MS" ] && args+=(--max-latency-ms "$MAX_LATENCY_MS")
+          [ -n "$CONCURRENCY" ] && args+=(--concurrency "$CONCURRENCY")
+          [ -n "$TIMEOUT_MS" ] && args+=(--timeout-ms "$TIMEOUT_MS")
+          python speedtest.py "${args[@]}"
+      - name: 上传测速结果（筛选订阅 + JSON/HTML 报告）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: speedtest-results
+          path: |
+            output/sub-speedtest.txt
+            output/sub-udp-unverified.txt
+            output/speedtest-report.json
+            output/speedtest-report.html
+            site/sub-speedtest.txt
+            site/data/speedtest.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: 提交结果回仓库（仅勾选 commit_results 时）
+        if: inputs.commit_results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A site/data/speedtest.json site/sub-speedtest.txt
+          if git diff --cached --quiet; then
+            echo '结果无变化，不提交'
+            exit 0
+          fi
+          git commit -m 'Update speedtest results [skip ci]'
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:${{ github.ref_name }}
