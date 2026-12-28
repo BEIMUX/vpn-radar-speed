@@ -1,0 +1,11 @@
+.run-data/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.env
+
+password-console/dist/
+password-console/outputs/
+.tools/
+output/
