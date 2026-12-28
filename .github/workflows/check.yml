@@ -1,0 +1,187 @@
+name: 筛选公开订阅
+run-name: ${{ inputs.timer_tick && '自动检查订阅队列' || '筛选公开订阅' }}
+
+'on':
+  # 副本禁用定时触发：只允许手动，且测速验证阶段不运行本 workflow
+  workflow_dispatch:
+    inputs:
+      timer_tick:
+        description: 内部队列轮询（标准免费运行器等待五分钟）
+        required: false
+        default: false
+        type: boolean
+      verify_queue:
+        description: 维护验证：仅提交真实请求，由后续自动轮询执行
+        required: false
+        default: false
+        type: boolean
+      maintenance_days:
+        description: 订阅文件近多少天有更新记录（1–365）
+        required: true
+        default: '7'
+        type: string
+      max_sources:
+        description: 最多检查多少个候选（1–30，返回最多 8 条）
+        required: true
+        default: '24'
+        type: string
+      recheck:
+        description: 开启二次文件核对（至少额外等待 5 分钟）
+        required: false
+        default: false
+        type: boolean
+
+env:
+  # 密码工作台地址：优先用仓库 Variables，其次同名 Secrets，都没有就用占位地址。
+  RADAR_CONTROL_URL: ${{ vars.RADAR_CONTROL_URL || secrets.RADAR_CONTROL_URL || 'https://REPLACE-ME.example' }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: subscription-file-check-and-publish
+  cancel-in-progress: false
+
+jobs:
+  due:
+    if: github.repository == 'BEIMUX/vpn-radar' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+      waited: ${{ steps.cooldown.outputs.waited }}
+    steps:
+      - name: 读取最新设置
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: 等待下一次队列检查
+        if: inputs.timer_tick
+        id: cooldown
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 relay.py --wait
+      - name: 读取密码工作台设置
+        run: python3 control_client.py --fetch
+      - name: 提交维护验证请求，等待后续自动轮询
+        if: inputs.verify_queue
+        run: python3 control_client.py --request
+      - name: 判断是否到刷新时间
+        id: gate
+        env:
+          RADAR_EVENT: ${{ inputs.timer_tick && 'timer' || github.event_name }}
+          RADAR_VERIFY_QUEUE: ${{ inputs.verify_queue && 'true' || 'false' }}
+        run: |
+          if [ "$RADAR_VERIFY_QUEUE" = 'true' ]; then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            python3 schedule.py
+          fi
+  check-and-publish:
+    needs: due
+    if: github.event.repository.private == false && needs.due.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 读取项目
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: 准备 Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: 安装格式解析依赖
+        run: python -m pip install -r requirements.txt
+      - name: 验证检查和导出规则
+        run: python -m unittest discover -s tests -v
+      - name: 验证两层密码和签名任务权限
+        run: node password-console/tests/security.test.mjs
+      - name: 读取最新密码工作台设置
+        run: python control_client.py --fetch
+      - name: 通知工作台核对已开始
+        run: python control_client.py --status checking
+      - name: 搜索并核对公开订阅文件
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+          RADAR_INPUT_DAYS: ${{ inputs.maintenance_days || '7' }}
+          RADAR_INPUT_CANDIDATES: ${{ inputs.max_sources || '24' }}
+          RADAR_INPUT_RECHECK: ${{ inputs.recheck || 'false' }}
+        run: python batch.py
+      - name: 真测速筛选（副本新增，失败保留上次筛选结果）
+        continue-on-error: true
+        run: |
+          python speedtest.py --input site/sub.txt --out-dir output --also-site-data
+      - name: 保存本次公开结果
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python control_client.py --cleanup
+          git restore -- config.json
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' pull --rebase --autostash origin main
+          git add -A site/data/
+          if [ -f site/sub.txt ] || git ls-files --error-unmatch site/sub.txt >/dev/null 2>&1; then git add -A site/sub.txt; fi
+          if [ -f site/sub-speedtest.txt ]; then git add -A site/sub-speedtest.txt; fi
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m 'Update public file checks [skip ci]'
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' pull --rebase origin main
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main
+      - name: 通知工作台正在发布
+        run: python control_client.py --status publishing
+      - name: 配置网页发布
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: 上传网页
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: site
+          retention-days: 1
+      - name: 发布固定网址
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1, Node 24
+      - name: 通知工作台最终结果
+        if: always()
+        env:
+          RADAR_JOB_STATUS: ${{ job.status }}
+        run: |
+          case "$RADAR_JOB_STATUS" in
+            success) python control_client.py --status completed ;;
+            cancelled) python control_client.py --status cancelled ;;
+            *) python control_client.py --status failed ;;
+          esac
+  continue-scheduler:
+    name: 接续下一次队列检查
+    needs: [due, check-and-publish]
+    if: ${{ always() && !cancelled() && github.repository == 'BEIMUX/vpn-radar' && github.ref == 'refs/heads/main' && github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: 读取最新调度开关
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: 验证公开仓库和等待结果并提交下次检查
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RADAR_TIMER_TICK: ${{ inputs.timer_tick && 'true' || 'false' }}
+          RADAR_WAIT_CONFIRMED: ${{ needs.due.outputs.waited }}
+        run: python3 relay.py
