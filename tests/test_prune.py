@@ -1,0 +1,55 @@
+import base64,copy,json,tempfile,unittest,urllib.error
+from pathlib import Path
+from unittest.mock import patch
+import batch,checker,slots
+
+class CleanupTests(unittest.TestCase):
+    def test_duplicate_custom_sources_are_both_retained(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);cfg=root/'config.json'
+            automatic=[dict(name=f'Auto {i}',url=f'https://s{i}.example/sub') for i in range(8)]
+            custom=[dict(slot=9,name='Mine A',url='https://mine.example/sub'),dict(slot=10,name='Mine B',url='https://mine.example/sub')]
+            cfg.write_text(json.dumps(dict(continuous_subscription=True,slots=[{} for _ in range(8)],public_sources=automatic,
+                         custom_sources=custom,max_nodes=1000)))
+            def fetch(url,*args):return 'trojan://'+checker.digest(url)[:16]+'@example.com:443#Name',{}
+            with patch('checker.search_indexes',return_value=[]),patch('checker.fetch',side_effect=fetch),patch('checker.maintenance_check',return_value=dict(recent=True)):
+                report=batch.run_job('BEIMUX/vpn-radar',cfg,root/'site'/'data')
+            self.assertEqual(report['custom_removed'],[])
+            self.assertEqual([s['slot'] for s in report['custom_sources']],[9,10])
+            self.assertEqual(json.loads(cfg.read_text())['custom_sources'],custom)
+    def test_automatic_content_duplicate_of_custom_is_replaced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);cfg=root/'config.json'
+            automatic=[dict(name=f'Auto {i}',url=f'https://s{i}.example/sub') for i in range(9)]
+            cfg.write_text(json.dumps(dict(continuous_subscription=True,slots=[{} for _ in range(8)],public_sources=automatic,
+                         custom_sources=[dict(slot=9,url='https://alias.example/sub')],max_nodes=1000)))
+            def fetch(url,*args):
+                origin='https://s0.example/sub' if 'alias.' in url else url
+                return 'trojan://'+checker.digest(origin)[:16]+'@example.com:443#Name',{}
+            with patch('checker.search_indexes',return_value=[]),patch('checker.fetch',side_effect=fetch),patch('checker.maintenance_check',return_value=dict(recent=True)):
+                report=batch.run_job('BEIMUX/vpn-radar',cfg,root/'site'/'data')
+            self.assertEqual(report['automatic_count'],8);self.assertEqual(report['custom_count'],1)
+            self.assertEqual(report['custom_removed'],[])
+            self.assertEqual(len(json.loads(cfg.read_text())['custom_sources']),1)
+            urls={s['url'] for s in report['results']}
+            self.assertNotIn('https://s0.example/sub',urls)
+            self.assertIn('https://s8.example/sub',urls)
+            duplicate=next(s for s in report['audit'] if s['url']=='https://s0.example/sub')
+            self.assertEqual(duplicate['status'],'duplicate')
+    def test_duplicate_url_custom_wins_and_automatic_is_replaced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);cfg=root/'config.json'
+            automatic=[dict(name=f'Auto {i}',url=f'https://s{i}.example/sub') for i in range(9)]
+            cfg.write_text(json.dumps(dict(continuous_subscription=True,slots=[{} for _ in range(8)],public_sources=automatic,
+                         custom_sources=[dict(slot=9,url=automatic[0]['url'])])))
+            def fetch(url,*args):return 'trojan://'+checker.digest(url)[:16]+'@example.com:443#Name',{}
+            with patch('checker.search_indexes',return_value=[]),patch('checker.fetch',side_effect=fetch) as fetched,patch('checker.maintenance_check',return_value=dict(recent=True)):
+                report=batch.run_job('BEIMUX/vpn-radar',cfg,root/'site'/'data')
+            self.assertEqual(report['automatic_count'],8);self.assertEqual(report['custom_count'],1)
+            self.assertEqual(report['custom_removed'],[])
+            urls=[s['url'] for s in report['results']]
+            self.assertEqual(urls.count(automatic[0]['url']),1)
+            self.assertIn('https://s8.example/sub',urls)
+    def test_canonical_address_ignores_fragment_and_default_port(self):
+        self.assertEqual(slots.url_key('https://EXAMPLE.com:443/sub#note'),slots.url_key('https://example.com/sub'))
+        self.assertNotEqual(slots.url_key('https://example.com/sub?a=1'),slots.url_key('https://example.com/sub?a=2'))
