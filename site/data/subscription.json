@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "url": "https://beimux.github.io/vpn-radar/sub.txt",
+  "last_attempt": "2026-12-28T07:44:37+00:00",
+  "node_limit": 1000,
+  "refresh_hours": 2,
+  "refresh_enabled": true,
+  "node_online_rate": null,
+  "download_mbps": null,
+  "limitation": "仅验证文件下载、格式和维护日期；节点在线率、速度与客户端实际导入未验证。",
+  "status": "updated",
+  "last_successful_update": "2026-12-28T07:44:37+00:00",
+  "source_count": 12,
+  "node_count": 467,
+  "content_sha256": "39c6ca8037b3ffe531d2f1539c086d703797d755272cf858e1822f0d3b687348",
+  "sources": [
+    {
+      "name": "Leechuihui/FreeHarbor",
+      "url": "https://raw.githubusercontent.com/Leechuihui/FreeHarbor/main/sub/all.base64.txt",
+      "page": "https://github.com/Leechuihui/FreeHarbor",
+      "repo": "leechuihui/freeharbor",
+      "discovered_via": "GitHub",
+      "file_ref": {
+        "platform": "GitHub",
+        "project": "Leechuihui/FreeHarbor",
+        "ref": "main",
+        "path": "sub/all.base64.txt"
+      },
+      "updated": "2026-12-28T05:20:57Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T07:22:52Z",
+        "checked_at": "2026-12-28T07:44:34+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:34+00:00"
+      },
+      "slot": 1,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "guo0914/Free-Node",
+      "url": "https://raw.githubusercontent.com/guo0914/Free-Node/main/v2ray.txt",
+      "page": "https://github.com/guo0914/Free-Node",
+      "repo": "guo0914/free-node",
+      "discovered_via": "GitHub",
+      "file_ref": {
+        "platform": "GitHub",
+        "project": "guo0914/Free-Node",
+        "ref": "main",
+        "path": "v2ray.txt"
+      },
+      "updated": "2026-12-27T20:26:16Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T00:41:45Z",
+        "checked_at": "2026-12-28T07:44:34+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:34+00:00"
+      },
+      "slot": 2,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "qubertuwu/whitelist",
+      "url": "https://raw.githubusercontent.com/qubertuwu/whitelist/main/list.txt",
+      "page": "https://github.com/qubertuwu/whitelist",
+      "repo": "qubertuwu/whitelist",
+      "discovered_via": "GitHub",
+      "file_ref": {
+        "platform": "GitHub",
+        "project": "qubertuwu/whitelist",
+        "ref": "main",
+        "path": "list.txt"
+      },
+      "updated": "2026-12-27T15:55:49Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T00:42:36Z",
+        "checked_at": "2026-12-28T07:44:35+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:35+00:00"
+      },
+      "slot": 3,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "haiwanai/free-nodes",
+      "url": "https://raw.githubusercontent.com/haiwanai/free-nodes/main/sub.txt",
+      "page": "https://github.com/haiwanai/free-nodes",
+      "repo": "haiwanai/free-nodes",
+      "discovered_via": "GitHub",
+      "file_ref": {
+        "platform": "GitHub",
+        "project": "haiwanai/free-nodes",
+        "ref": "main",
+        "path": "sub.txt"
+      },
+      "updated": "2026-12-27T16:05:47Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-27T16:05:42Z",
+        "checked_at": "2026-12-28T07:44:33+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:33+00:00"
+      },
+      "slot": 4,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "Andrejewild/happ-v2rayng-configs",
+      "url": "https://raw.githubusercontent.com/Andrejewild/happ-v2rayng-configs/main/base64.txt",
+      "page": "https://github.com/Andrejewild/happ-v2rayng-configs",
+      "repo": "andrejewild/happ-v2rayng-configs",
+      "discovered_via": "GitHub",
+      "file_ref": {
+        "platform": "GitHub",
+        "project": "Andrejewild/happ-v2rayng-configs",
+        "ref": "main",
+        "path": "base64.txt"
+      },
+      "updated": "2026-12-27T19:00:55Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T06:15:56Z",
+        "checked_at": "2026-12-28T07:44:35+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:35+00:00"
+      },
+      "slot": 5,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "WLget/V2ray_free",
+      "url": "https://raw.githubusercontent.com/WLget/V2Ray_configs_64/refs/heads/master/ConfigSub_list.txt",
+      "page": "https://github.com/WLget/V2ray_free",
+      "repo": "wlget/v2ray_configs_64",
+      "discovered_via": "GitHub",
+      "file_ref": null,
+      "updated": "2026-12-28T05:20:57Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T05:47:27Z",
+        "checked_at": "2026-12-28T07:44:37+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:37+00:00"
+      },
+      "slot": 6,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "freenodess/freenodess",
+      "url": "https://raw.githubusercontent.com/freenodess/freenodess/main/output/v2ray-base64.txt",
+      "page": "https://github.com/freenodess/freenodess",
+      "repo": "freenodess/freenodess",
+      "discovered_via": "GitHub",
+      "file_ref": {
+        "platform": "GitHub",
+        "project": "freenodess/freenodess",
+        "ref": "main",
+        "path": "output/v2ray-base64.txt"
+      },
+      "updated": "2026-12-27T17:52:20Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-26T17:32:47Z",
+        "checked_at": "2026-12-28T07:44:37+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:37+00:00"
+      },
+      "slot": 7,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "splatedk-web/vless-splate-configs-country",
+      "url": "https://cdn.jsdelivr.net/gh/splatedk-web/vless-splate-configs-country@main/subscriptions/ru_youtube.txt",
+      "page": "https://github.com/splatedk-web/vless-splate-configs-country",
+      "repo": "",
+      "discovered_via": "GitHub",
+      "file_ref": null,
+      "updated": "2026-12-28T03:41:08Z",
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T07:16:36Z",
+        "checked_at": "2026-12-28T07:44:33+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:33+00:00"
+      },
+      "slot": 8,
+      "pinned": false,
+      "custom": false
+    },
+    {
+      "name": "1ruk1n",
+      "url": "https://raw.githubusercontent.com/Ruk1ng001/freeSub/main/v2ray",
+      "page": "https://raw.githubusercontent.com/Ruk1ng001/freeSub/main/v2ray",
+      "repo": "ruk1ng001/freesub",
+      "discovered_via": "手动",
+      "file_ref": null,
+      "updated": null,
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T04:23:08Z",
+        "checked_at": "2026-12-28T07:44:32+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:32+00:00"
+      },
+      "slot": 9,
+      "pinned": true,
+      "custom": true
+    },
+    {
+      "name": "•  2cnd",
+      "url": "https://cdn.jsdelivr.net/gh/LeilaoMi/AutoMergePublicNodes-Optimized@main/output/verified.txt",
+      "page": "https://cdn.jsdelivr.net/gh/LeilaoMi/AutoMergePublicNodes-Optimized@main/output/verified.txt",
+      "repo": "",
+      "discovered_via": "手动",
+      "file_ref": null,
+      "updated": null,
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T07:03:17Z",
+        "checked_at": "2026-12-28T07:44:32+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:32+00:00"
+      },
+      "slot": 10,
+      "pinned": true,
+      "custom": true
+    },
+    {
+      "name": "•  free-nodes/v2rayfree",
+      "url": "https://raw.githubusercontent.com/free-nodes/v2rayfree/main/sub",
+      "page": "https://raw.githubusercontent.com/free-nodes/v2rayfree/main/sub",
+      "repo": "free-nodes/v2rayfree",
+      "discovered_via": "手动",
+      "file_ref": null,
+      "updated": null,
+      "maintenance": {
+        "recent": false,
+        "updated_at": "2026-12-06T22:41:26Z",
+        "checked_at": "2026-12-28T07:44:32+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件超过 7 天未更新，未列入候选",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:32+00:00"
+      },
+      "slot": 11,
+      "pinned": true,
+      "custom": true
+    },
+    {
+      "name": "我的来源⑫",
+      "url": "https://raw.githubusercontent.com/zhuhaiuk/free-nodes/main/nodes.txt",
+      "page": "https://raw.githubusercontent.com/zhuhaiuk/free-nodes/main/nodes.txt",
+      "repo": "zhuhaiuk/free-nodes",
+      "discovered_via": "手动",
+      "file_ref": null,
+      "updated": null,
+      "maintenance": {
+        "recent": true,
+        "updated_at": "2026-12-28T06:21:44Z",
+        "checked_at": "2026-12-28T07:44:33+00:00",
+        "window_days": 7,
+        "evidence": "GitHub 订阅文件提交记录",
+        "reason": "订阅文件有近 7 天更新记录；节点可用性未验证",
+        "query_status": "confirmed",
+        "fallback": false,
+        "last_confirmed_at": "2026-12-28T07:44:33+00:00"
+      },
+      "slot": 12,
+      "pinned": true,
+      "custom": true
+    }
+  ],
+  "last_request": 1798443605724
+}
