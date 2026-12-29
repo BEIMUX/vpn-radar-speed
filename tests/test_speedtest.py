@@ -159,3 +159,76 @@ class OutputTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def cn_entry(name, protocol="vless", latency=100):
+    return {
+        "name": name,
+        "protocol": protocol,
+        "category": "kept",
+        "latency_ms": latency,
+        "proxy": {"server": f"{name}.example.com", "port": 443},
+    }
+
+
+class GlobalpingCnTests(unittest.TestCase):
+    def test_intersection_and_categories(self):
+        entries = [cn_entry("a"), cn_entry("b"), cn_entry("c", protocol="hysteria2")]
+
+        def tester(host, port):
+            ok = host.startswith("a.")
+            return {"ok": ok, "avg_ms": 50 if ok else None, "loss": 0,
+                    "probe": {"city": "成都", "network": "电信", "asn": 4134},
+                    "error": "" if ok else "unreachable"}
+
+        stats = speedtest.run_globalping_cn(entries, tester=tester)
+        self.assertEqual(stats["cn_passed"], 1)
+        self.assertEqual(stats["cn_unreachable"], 1)
+        self.assertEqual(stats["udp_unverified"], 1)
+        self.assertEqual(stats["intersection"], 1)
+        self.assertEqual(entries[0]["category"], "kept")
+        self.assertEqual(entries[1]["category"], "cn_unreachable")
+        self.assertEqual(entries[2]["category"], "udp_unverified")
+
+    def test_rate_limited_stops_stage(self):
+        entries = [cn_entry(f"n{i}", latency=i) for i in range(10)]
+
+        def tester(host, port):
+            raise speedtest.RateLimitedError("429")
+
+        stats = speedtest.run_globalping_cn(entries, tester=tester, concurrency=2)
+        self.assertTrue(stats["rate_limited"])
+        self.assertEqual(stats["cn_tested"], 0)
+        self.assertTrue(all(e["category"] == "cn_not_tested" for e in entries))
+
+    def test_stage_deadline_cuts_slow_tester(self):
+        import time as _time
+
+        entries = [cn_entry(f"s{i}", latency=i) for i in range(6)]
+
+        def tester(host, port):
+            _time.sleep(0.6)
+            return {"ok": True, "avg_ms": 10, "loss": 0, "probe": {}, "error": ""}
+
+        started = _time.monotonic()
+        stats = speedtest.run_globalping_cn(
+            entries, tester=tester, concurrency=2, stage_deadline_s=0.25
+        )
+        self.assertLess(_time.monotonic() - started, 0.55)
+        self.assertTrue(stats["stage_timed_out"])
+        self.assertGreater(stats["cn_not_tested"], 0)
+
+    def test_max_tests_cap_and_progress(self):
+        entries = [cn_entry(f"m{i}", latency=i) for i in range(30)]
+        seen = []
+
+        def tester(host, port):
+            return {"ok": True, "avg_ms": 10, "loss": 0, "probe": {}, "error": ""}
+
+        stats = speedtest.run_globalping_cn(
+            entries, max_tests=20, tester=tester,
+            progress=lambda done, total: seen.append((done, total)),
+        )
+        self.assertEqual(stats["cn_tested"], 20)
+        self.assertEqual(stats["cn_not_tested"], 10)
+        self.assertEqual(seen[-1], (20, 20))

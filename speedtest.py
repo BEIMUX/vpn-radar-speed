@@ -716,7 +716,7 @@ def _globalping_request(method, path, payload=None, timeout=30):
         return json.loads(response.read().decode("utf-8"))
 
 
-def globalping_cn_tcp_once(host, port, packets=3, deadline_s=60):
+def globalping_cn_tcp_once(host, port, packets=3, deadline_s=45):
     """从中国境内探针对 host:port 做一次 TCP ping，返回结果 dict。
 
     返回 {ok, avg_ms, loss, probe:{city,network,asn,country}}；
@@ -729,8 +729,9 @@ def globalping_cn_tcp_once(host, port, packets=3, deadline_s=60):
         "limit": 1,
         "measurementOptions": {"protocol": "TCP", "port": int(port), "packets": packets},
     }
+    started = time.monotonic()
     try:
-        created = _globalping_request("POST", "/measurements", payload)
+        created = _globalping_request("POST", "/measurements", payload, timeout=15)
     except urllib.error.HTTPError as error:
         if error.code == 429:
             raise RateLimitedError("Globalping 额度耗尽（HTTP 429）") from error
@@ -738,10 +739,15 @@ def globalping_cn_tcp_once(host, port, packets=3, deadline_s=60):
     measurement_id = created.get("id")
     if not measurement_id:
         return {"ok": False, "avg_ms": None, "loss": None, "probe": {}, "error": "no measurement id"}
-    deadline = time.monotonic() + deadline_s
+    deadline = started + deadline_s
     while time.monotonic() < deadline:
-        time.sleep(2)
-        data = _globalping_request("GET", f"/measurements/{measurement_id}")
+        time.sleep(min(2, max(0.1, deadline - time.monotonic())))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        data = _globalping_request(
+            "GET", f"/measurements/{measurement_id}", timeout=max(1, min(15, remaining))
+        )
         if data.get("status") == "finished":
             results = data.get("results") or []
             if not results:
@@ -777,13 +783,27 @@ class RateLimitedError(RuntimeError):
     pass
 
 
-def run_globalping_cn(entries, max_tests=200, keep_max=100, progress=None, tester=None):
+def run_globalping_cn(
+    entries,
+    max_tests=200,
+    keep_max=100,
+    progress=None,
+    tester=None,
+    stage_deadline_s=480,
+    concurrency=10,
+):
     """对境外已通过（category=kept）的节点做国内探针入口测试，取交集。
 
     原地更新 category：双测通过仍为 kept；国内连不上 cn_unreachable；
-    UDP 节点 udp_unverified；超额度/上限 cn_not_tested；超保留上限
-    over_keep_limit。返回统计 dict。tester 可注入以便离线测试。
+    UDP 节点 udp_unverified；超额度/上限/阶段超时 cn_not_tested；超保留
+    上限 over_keep_limit。返回统计 dict。tester 可注入以便离线测试。
+
+    并发测（默认 10 路），整阶段有总时限（默认 8 分钟）：到时停止
+    发起新测试，未完成的记 cn_not_tested，用已完成结果出交集，
+    绝不无限等。429 立即停国内阶段。只发 host:port，上限 max_tests。
     """
+    import threading
+
     tester = tester or globalping_cn_tcp_once
     overseas_kept = [e for e in entries if e.get("category") == "kept"]
     stats = {
@@ -794,11 +814,12 @@ def run_globalping_cn(entries, max_tests=200, keep_max=100, progress=None, teste
         "cn_not_tested": 0,
         "udp_unverified": 0,
         "rate_limited": False,
+        "stage_timed_out": False,
         "probes": [],
     }
     # 按境外延迟优先测国内，额度有限时先测最有希望的。
     candidates = sorted(overseas_kept, key=lambda e: e.get("latency_ms") or 0)
-    probe_seen = set()
+    queue = []
     for entry in candidates:
         if entry.get("protocol") in UDP_PROTOCOLS:
             entry["category"] = "udp_unverified"
@@ -806,39 +827,82 @@ def run_globalping_cn(entries, max_tests=200, keep_max=100, progress=None, teste
             continue
         proxy = entry.get("proxy") or {}
         host, port = proxy.get("server"), proxy.get("port")
-        if not host or not port or stats["cn_tested"] >= max_tests or stats["rate_limited"]:
+        if not host or not port or len(queue) >= max_tests:
             entry["category"] = "cn_not_tested"
             stats["cn_not_tested"] += 1
             continue
+        queue.append((entry, host, port))
+
+    stop = threading.Event()
+    deadline = time.monotonic() + stage_deadline_s
+
+    def work(item):
+        entry, host, port = item
+        if stop.is_set() or time.monotonic() >= deadline:
+            return entry, "skipped", None
         try:
-            result = tester(host, port)
+            return entry, "result", tester(host, port)
         except RateLimitedError:
-            stats["rate_limited"] = True
-            entry["category"] = "cn_not_tested"
-            stats["cn_not_tested"] += 1
-            continue
+            stop.set()
+            return entry, "rate_limited", None
         except Exception as error:  # API 异常不冒充节点不能用
-            entry["category"] = "cn_not_tested"
-            entry["detail"] = f"Globalping API 异常：{error}"[:200]
-            stats["cn_not_tested"] += 1
-            continue
-        stats["cn_tested"] += 1
-        probe = result.get("probe") or {}
-        entry["cn_probe"] = probe
-        key = (probe.get("city"), probe.get("network"), probe.get("asn"))
-        if any(key) and key not in probe_seen:
-            probe_seen.add(key)
-            stats["probes"].append(probe)
-        if result.get("ok"):
-            entry["cn_latency_ms"] = result.get("avg_ms")
-            entry["cn_loss"] = result.get("loss")
-            stats["cn_passed"] += 1
-        else:
-            entry["category"] = "cn_unreachable"
-            entry["detail"] = f"国内探针入口不通：{result.get('error', '')}"[:200]
-            stats["cn_unreachable"] += 1
-        if progress and stats["cn_tested"] % 20 == 0:
-            progress(stats["cn_tested"], min(len(candidates), max_tests))
+            return entry, "error", error
+
+    total = len(queue)
+    done = 0
+    probe_seen = set()
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency))
+    try:
+        futures = {executor.submit(work, item): item[0] for item in queue}
+        finished, unfinished = concurrent.futures.wait(
+            futures, timeout=max(0, deadline - time.monotonic())
+        )
+        if unfinished:
+            stats["stage_timed_out"] = True
+            stop.set()
+            for future in unfinished:
+                future.cancel()
+                entry = futures[future]
+                entry["category"] = "cn_not_tested"
+                entry["detail"] = "国内探针阶段超时，未测完"
+                stats["cn_not_tested"] += 1
+        for future in finished:
+            entry, kind, payload = future.result()
+            done += 1
+            if kind == "skipped":
+                entry["category"] = "cn_not_tested"
+                stats["cn_not_tested"] += 1
+                if time.monotonic() >= deadline:
+                    stats["stage_timed_out"] = True
+            elif kind == "rate_limited":
+                stats["rate_limited"] = True
+                entry["category"] = "cn_not_tested"
+                stats["cn_not_tested"] += 1
+            elif kind == "error":
+                entry["category"] = "cn_not_tested"
+                entry["detail"] = f"Globalping API 异常：{payload}"[:200]
+                stats["cn_not_tested"] += 1
+            else:
+                result = payload
+                stats["cn_tested"] += 1
+                probe = result.get("probe") or {}
+                entry["cn_probe"] = probe
+                key = (probe.get("city"), probe.get("network"), probe.get("asn"))
+                if any(key) and key not in probe_seen:
+                    probe_seen.add(key)
+                    stats["probes"].append(probe)
+                if result.get("ok"):
+                    entry["cn_latency_ms"] = result.get("avg_ms")
+                    entry["cn_loss"] = result.get("loss")
+                    stats["cn_passed"] += 1
+                else:
+                    entry["category"] = "cn_unreachable"
+                    entry["detail"] = f"国内探针入口不通：{result.get('error', '')}"[:200]
+                    stats["cn_unreachable"] += 1
+            if progress and (done % 10 == 0 or done == total):
+                progress(done, total)
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
     # 交集排序后截断保留上限。
     intersection = kept_entries(entries)
     for entry in intersection[keep_max:]:
